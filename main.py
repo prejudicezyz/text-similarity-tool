@@ -1,67 +1,54 @@
-# main.py
+# test1.py
 
-from sentence_transformers import SentenceTransformer
-import numpy as np
+import streamlit as st
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
-# -----------------------------
-# 1. Load embedding model
-# -----------------------------
-model = SentenceTransformer('all-MiniLM-L6-v2')
-
-# -----------------------------
-# 2. Example corpus (replace later)
-# -----------------------------
+# ---------------------
+# Corpus（can change into Wikipedia）
+# ---------------------
 corpus = [
-    "The Elden Ring was shattered, and its fragments scattered across the lands.",
-    "A tarnished warrior rises to claim the throne.",
-    "Magic in this world is powered by ancient glintstone sorcery.",
-    "The knight drew his sword and faced the dragon.",
-    "This item increases intelligence but reduces HP."
+    "Machine learning is a method of data analysis.",
+    "Artificial intelligence transforms industries.",
+    "Natural language processing helps computers understand text.",
+    "Vector space models represent text numerically.",
+    "Cosine similarity measures similarity between vectors."
 ]
 
-# -----------------------------
-# 3. Pre-compute embeddings
-# -----------------------------
-corpus_embeddings = model.encode(corpus)
+# ---------------------
+# TF-IDF
+# ---------------------
+vectorizer = TfidfVectorizer()
+corpus_vecs = vectorizer.fit_transform(corpus)
 
-# -----------------------------
-# 4. Cosine similarity function
-# -----------------------------
-def cosine_similarity(a, b):
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
-
-# -----------------------------
-# 5. Search function
-# -----------------------------
+# ---------------------
+# Search
+# ---------------------
 def search(query, top_k=3):
-    query_vec = model.encode(query)
+    query_vec = vectorizer.transform([query])
+    scores = cosine_similarity(query_vec, corpus_vecs)[0]
 
-    scores = []
-    for i, doc_vec in enumerate(corpus_embeddings):
-        score = cosine_similarity(query_vec, doc_vec)
-        scores.append((corpus[i], score))
+    results = list(zip(corpus, scores))
+    results.sort(key=lambda x: x[1], reverse=True)
 
-    # sort by score
-    scores.sort(key=lambda x: x[1], reverse=True)
+    return results[:top_k]
 
-    return scores[:top_k]
+# ---------------------
+# UI
+# ---------------------
+st.title("🔎 Semantic Search (Stable Version)")
 
-# -----------------------------
-# 6. CLI interface
-# -----------------------------
-if __name__ == "__main__":
-    print("\n🔎 Semantic Search Tool (type 'exit' to quit)\n")
+query = st.text_input("Enter query:")
+top_k = st.slider("Top K", 1, 5, 3)
 
-    while True:
-        query = input("Enter query: ")
+if st.button("Search"):
+    if not query:
+        st.warning("Please enter query:")
+    else:
+        results = search(query, top_k)
 
-        if query.lower() == "exit":
-            break
-
-        results = search(query)
-
-        print("\nTop Matches:\n")
-        for text, score in results:
-            print(f"{score:.4f} | {text}")
-
-        print("\n" + "-" * 50 + "\n")
+        for i, (text, score) in enumerate(results):
+            st.markdown(f"### Rank {i+1}")
+            st.write(f"Score: {score:.4f}")
+            st.write(text)
+            st.divider()
